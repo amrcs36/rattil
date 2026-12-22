@@ -5503,6 +5503,14 @@ onnxruntime-web/dist/ort.all.bundle.min.mjs:
 #demojoin p{font-family:'Amiri',serif;font-size:22px;line-height:40px;color:var(--cream);
   text-align:center;margin:0;opacity:0;transition:opacity .5s ease;}
 #demojoin p.in{opacity:1;}
+
+#opener .taphint{position:absolute;bottom:64px;left:0;right:0;text-align:center;
+  font-family:'Almarai',sans-serif;font-size:13px;line-height:20px;color:var(--cream60);}
+
+/* the top card is text and a button. the thumbnail was decoration that could not be read at that size. */
+#thumb{display:none!important;}
+#screen-home .cont{max-height:200px!important;padding:16px 16px!important;gap:10px!important;
+  justify-content:center!important;}
 </style>
 <script id="rattil-shell">
 /* rattil prototype shell — wraps the existing reader (window.Rattil) */
@@ -5771,6 +5779,8 @@ onnxruntime-web/dist/ort.all.bundle.min.mjs:
                '<button class="ctl" data-level="normal">عادي</button>' +
                '<button class="ctl" data-level="strict">دقيق</button>' +
              '</div></div>' +
+           (true ? '<div class="srow"><span class="k">شوف المثال</span>' +
+             '<button class="ctl" id="btn-demo" style="min-width:84px;height:48px;padding:0 20px;border-radius:24px">شغّل</button></div>' : '') +
            '<div class="srow"><span class="k">وضع المعلّم — يقف عند الغلط</span>' +
              '<button class="ctl" data-toggle="teacher" id="tg-teacher">مقفول</button></div>' +
            
@@ -5780,6 +5790,8 @@ onnxruntime-web/dist/ort.all.bundle.min.mjs:
              '<button class="ctl" data-toggle="vibrate" id="tg-vibrate">مقفول</button></div>' +
            '<div class="srow"><span class="k">شوف الشرح تاني</span>' +
             '<button class="ctl" id="btn-intro" style="min-width:84px;height:48px;padding:0 20px;border-radius:24px">افتح</button></div>' +
+           (DEMO_SRC ? '<div class="srow"><span class="k">شوف المثال</span>' +
+            '<button class="ctl" id="btn-demo" style="min-width:84px;height:48px;padding:0 20px;border-radius:24px">شغّل</button></div>' : '') +
            '<div class="srow"><span class="k">بيانات النهارده</span>' +
             '<button class="ctl" id="btn-reset" style="min-width:0;padding:9px 14px">مسح</button></div>' +
           '<div class="note">نسخة بروتوتايب. الصفحة والمصحف حقيقيين ومبنيين من بيانات المصحف نفسها. ' +
@@ -6075,7 +6087,7 @@ onnxruntime-web/dist/ort.all.bundle.min.mjs:
     });
     return b;
   }
-  function dlShow() { if (!DL.userWaiting) return; var b = dlPanel(); if (b) b.classList.add('on'); }
+  function dlShow() { if (!DL.userWaiting) return; var b = dlPanel(); if (b) b.classList.add('on'); var c = document.getElementById('coach'); if (c) c.classList.remove('on'); }
   function dlHide() { if (DL.box) DL.box.classList.remove('on'); }
   function dlFail() {
     DL.failed = true;
@@ -6087,6 +6099,7 @@ onnxruntime-web/dist/ort.all.bundle.min.mjs:
   }
   function dlAsk() {
     DL.userWaiting = true;
+    var _co2 = document.getElementById('coach'); if (_co2) _co2.classList.remove('on');
     if (DL.failed) { dlFail(); return; }
     if (ENG.tilawa) return;
     var b = dlPanel(); if (b) b.classList.add('on');
@@ -6174,6 +6187,10 @@ onnxruntime-web/dist/ort.all.bundle.min.mjs:
     ENG.loading = true; ENG.route = 'mic'; dlAsk();
     setMicState(true);
     cap('بنجهّز المحرك…');
+    /* the download is visible from the moment he presses, not only when a progress tick happens to land */
+    try {
+      if (!ENG.tilawa && !DL.failed) { dlShow(); if (DL.sub) DL.sub.textContent = 'بيبدأ التنزيل…'; if (DL.fill) DL.fill.style.width = '0%'; }
+    } catch (e) {}
     var chain = getTilawa();
     chain.then(function (t) {
       if (tok !== ENG.startToken) return null;
@@ -6186,6 +6203,7 @@ onnxruntime-web/dist/ort.all.bundle.min.mjs:
       ENG.mic = mic; ENG.prepared = null; ENG.rate = mic.sampleRate;
       ENG.running = true; ENG.loading = false; ENG.ready = true;
       M.timer = 1;
+      try { dlHide(); } catch (e) {}
       cap('سامعك، ابدأ');
       D.title = 'engine-ready';
     })['catch'](function (err) {
@@ -6197,7 +6215,8 @@ onnxruntime-web/dist/ort.all.bundle.min.mjs:
         why = 'اقفل الصفحة وافتحها من ملف التشغيل اللي جنبها (start-mac أو start-windows)';
       else if (why === 'denied') why = 'إذن المايك مرفوض. افتحه من إعدادات المتصفح للصفحة دي';
       else if (why === 'unavailable') why = 'مفيش مايك موصول';
-      cap('المايك مش شغال: ' + why);
+      if (/[A-Za-z]{3,}/.test(String(why))) why = 'مش عارف أفتح المايك';
+      cap('المايك مش شغال: ' + why + ' — استخدم «مفيش مايك؟ ارفع تسجيل» تحت');
       D.title = 'engine-error ' + why;
     });
   }
@@ -7252,8 +7271,8 @@ onnxruntime-web/dist/ort.all.bundle.min.mjs:
   /* ---------------- home ---------------- */
   function updateHome() {
     try {
-      if (!OPEN.done && !D.getElementById('opener') && !onboarded()) runOpener();
-      else buildIntro();
+      if (!OPEN.done && !D.getElementById('opener')) runOpener();
+      else buildIntro();   /* buildIntro shows itself only when the intro is still due */
     } catch (e) { try { buildIntro(); } catch (e2) {} }
     try { buildInstallCard(); installShow(); } catch (e) {}
     var done = todayAyahs(), target = mem.wirdTarget || 50;
@@ -7437,13 +7456,13 @@ onnxruntime-web/dist/ort.all.bundle.min.mjs:
     card.id = 'install-card';
     card.innerHTML =
       '<div class="ih"><img class="im" src="' + MARK_URI + '" alt="">' +
-        '<div><div class="it">\u062b\u0628\u0651\u062a\u0647\u0627 \u0639\u0644\u0649 \u0634\u0627\u0634\u062a\u0643</div>' +
-        '<div class="is">\u062a\u0641\u062a\u062d\u0647\u0627 \u0645\u0646 \u0627\u0644\u0634\u0627\u0634\u0629 \u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629 \u0632\u064a \u0623\u064a \u062a\u0637\u0628\u064a\u0642\u060c \u0648\u062a\u0634\u062a\u063a\u0644 \u0645\u0646 \u063a\u064a\u0631 \u0625\u0646\u062a\u0631\u0646\u062a \u0628\u0639\u062f \u0623\u0648\u0644 \u0645\u0631\u0629.</div></div></div>' +
+        '<div><div class="it">\u062b\u0628\u0651\u062a \u0627\u0644\u062a\u0637\u0628\u064a\u0642 \u0639\u0644\u0649 \u0634\u0627\u0634\u062a\u0643</div>' +
+        '<div class="is">\u062a\u0641\u062a\u062d\u0647 \u0645\u0646 \u0627\u0644\u0634\u0627\u0634\u0629 \u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629 \u0632\u064a \u0623\u064a \u062a\u0637\u0628\u064a\u0642\u060c \u0648\u062a\u0634\u062a\u063a\u0644 \u0645\u0646 \u063a\u064a\u0631 \u0625\u0646\u062a\u0631\u0646\u062a \u0628\u0639\u062f \u0623\u0648\u0644 \u0645\u0631\u0629.</div></div></div>' +
       '<div class="steps">' +
         '<div class="st"><b>\u0661</b> \u0627\u0636\u063a\u0637 \u0632\u0631 \u0627\u0644\u0645\u0634\u0627\u0631\u0643\u0629 \u0641\u064a \u0627\u0644\u0633\u0627\u0641\u0627\u0631\u064a</div>' +
         '<div class="st"><b>\u0662</b> \u0627\u062e\u062a\u0627\u0631 \u0625\u0636\u0627\u0641\u0629 \u0625\u0644\u0649 \u0627\u0644\u0634\u0627\u0634\u0629 \u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629</div>' +
       '</div>' +
-      '<div class="ib"><button class="go" type="button">\u062b\u0628\u0651\u062a\u0647\u0627</button>' +
+      '<div class="ib"><button class="go" type="button">\u062b\u0628\u0651\u062a\u0647</button>' +
         '<button class="no" type="button">\u0645\u0634 \u062f\u0644\u0648\u0642\u062a\u064a</button></div>';
     home.appendChild(card);
     card.querySelector('.go').addEventListener('click', function () {
@@ -7467,6 +7486,7 @@ onnxruntime-web/dist/ort.all.bundle.min.mjs:
   function showCoach() {
     var c = $('#coach'); var mic = $('#btn-mic');
     if (!c || !mic || mem.coached) return;
+    if (ENG.loading || (document.getElementById('dlbox') && document.getElementById('dlbox').classList.contains('on'))) return;
     var r = mic.getBoundingClientRect();
     c.textContent = 'دوس واقرأ';
     c.style.left = Math.max(10, r.left + r.width / 2 - 46) + 'px';
@@ -7538,7 +7558,8 @@ onnxruntime-web/dist/ort.all.bundle.min.mjs:
     }, 340 * S);
   }
   function runOpener() {
-    if (OPEN.done || !mem || mem.onboarded === 1) return;
+    /* every launch, first or fifth: he asked for the opening each time he comes in */
+    if (OPEN.done) return;
     var o = D.createElement('div');
     o.id = 'opener';
     o.innerHTML = '<div class="stack">' +
@@ -7547,7 +7568,11 @@ onnxruntime-web/dist/ort.all.bundle.min.mjs:
                   '<span>\u062a\u064e\u0631\u0652\u062a\u0650\u064a\u0644\u064b\u0627</span></div>';
     D.body.appendChild(o);
     o.classList.add('on');
-    o.addEventListener('click', openerEnd);
+    o.addEventListener('click', function () {
+      /* the first tap starts the clip; it does not also cancel it. after that, a tap cuts. */
+      if (!OPEN.played && OPEN.audio) { return; }
+      openerEnd();
+    });
     var words = o.querySelectorAll('span');
     var t = [300, 1050, 2200];
     words.forEach(function (w, i) { setTimeout(function () { w.classList.add('in'); }, t[i]); });
@@ -7556,9 +7581,30 @@ onnxruntime-web/dist/ort.all.bundle.min.mjs:
       try {
         var a = new Audio(_OPENER_URI);
         OPEN.audio = a;
-        a.play()['catch'](function () {});
+        var once = function (ev) {
+          if (OPEN.played) return;
+          try { a.currentTime = 0; } catch (e) {}
+          a.play().then(function () { OPEN.played = true; hideTapHint(); },
+                        function () {}); 
+          D.removeEventListener('pointerdown', once, true);
+        };
+        D.addEventListener('pointerdown', once, true);
+        a.play().then(function () { OPEN.played = true; hideTapHint(); },
+          function () { showTapHint(); });   /* blocked before a gesture: say so, do not sit silent */
       } catch (e) {}
     }
+  }
+  function showTapHint() {
+    var o = D.getElementById('opener');
+    if (!o || o.querySelector('.taphint')) return;
+    var h = D.createElement('div');
+    h.className = 'taphint';
+    h.textContent = 'دوس في أي مكان لتسمع الافتتاحية';
+    o.appendChild(h);
+  }
+  function hideTapHint() {
+    var h = D.querySelector('#opener .taphint');
+    if (h) h.remove();
   }
 
 
@@ -7687,6 +7733,8 @@ onnxruntime-web/dist/ort.all.bundle.min.mjs:
   /* today means all three of today's stores: the takes, the ayah set behind the home count,
      and the mistake log behind the wird card. Nothing older, and no settings. */
   document.addEventListener('click', function (e) {
+    var dm = e.target.closest ? e.target.closest('#btn-demo') : null;
+    if (dm) { try { show('memo'); } catch (x) {} startDemo(); return; }
     var b = e.target.closest ? e.target.closest('#btn-intro') : null;
     if (b) { try { replayIntro(); } catch (err) {} }
   });

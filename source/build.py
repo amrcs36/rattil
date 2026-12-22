@@ -4640,6 +4640,271 @@ if _R22B_OLD in shell:
 else:
     print('r22b one box: MISSING')
 
+
+# ================= ROUND TWENTY-THREE: every launch, and the demo within reach =================
+_R23_OPEN_OLD = """  function runOpener() {
+    if (OPEN.done || !mem || mem.onboarded === 1) return;"""
+_R23_OPEN_NEW = """  function runOpener() {
+    /* every launch, first or fifth: he asked for the opening each time he comes in */
+    if (OPEN.done) return;"""
+if _R23_OPEN_OLD in shell:
+    shell = shell.replace(_R23_OPEN_NEW and _R23_OPEN_OLD, _R23_OPEN_NEW, 1); print('r23 opener every launch: ok')
+else:
+    print('r23 opener every launch: MISSING')
+
+# the sound, attached to the first tap if the browser refuses it before one, and never silent unexplained
+_R23_SOUND_OLD = """    if (_OPENER_URI) {
+      try {
+        var a = new Audio(_OPENER_URI);
+        OPEN.audio = a;
+        a.play()['catch'](function () {});
+      } catch (e) {}
+    }"""
+_R23_SOUND_NEW = """    if (_OPENER_URI) {
+      try {
+        var a = new Audio(_OPENER_URI);
+        OPEN.audio = a;
+        var once = function (ev) {
+          if (OPEN.played) return;
+          try { a.currentTime = 0; } catch (e) {}
+          a.play().then(function () { OPEN.played = true; hideTapHint(); },
+                        function () {}); 
+          D.removeEventListener('pointerdown', once, true);
+        };
+        D.addEventListener('pointerdown', once, true);
+        a.play().then(function () { OPEN.played = true; hideTapHint(); },
+          function () { showTapHint(); });   /* blocked before a gesture: say so, do not sit silent */
+      } catch (e) {}
+    }
+  }
+  function showTapHint() {
+    var o = D.getElementById('opener');
+    if (!o || o.querySelector('.taphint')) return;
+    var h = D.createElement('div');
+    h.className = 'taphint';
+    h.textContent = '\u062f\u0648\u0633 \u0641\u064a \u0623\u064a \u0645\u0643\u0627\u0646 \u0644\u062a\u0633\u0645\u0639 \u0627\u0644\u0627\u0641\u062a\u062a\u0627\u062d\u064a\u0629';
+    o.appendChild(h);
+  }
+  function hideTapHint() {
+    var h = D.querySelector('#opener .taphint');
+    if (h) h.remove();"""
+if _R23_SOUND_OLD in shell:
+    shell = shell.replace(_R23_SOUND_OLD, _R23_SOUND_NEW, 1); print('r23 opener sound fallback: ok')
+else:
+    print('r23 opener sound fallback: MISSING')
+
+_R23_CSS = """
+#opener .taphint{position:absolute;bottom:64px;left:0;right:0;text-align:center;
+  font-family:'Almarai',sans-serif;font-size:13px;line-height:20px;color:var(--cream60);}
+"""
+if '.taphint' not in FIX_CSS:
+    FIX_CSS = FIX_CSS.replace('</style>', _R23_CSS + '</style>', 1); print('r23 tap hint css: ok')
+
+# a row in settings that opens the demo directly, so it is not buried in the folder
+_R23_ROW_OLD = """            '<button class="ctl" id="btn-intro" style="min-width:84px;height:48px;padding:0 20px;border-radius:24px">\u0627\u0641\u062a\u062d</button></div>' +"""
+_R23_ROW_NEW = """            '<button class="ctl" id="btn-intro" style="min-width:84px;height:48px;padding:0 20px;border-radius:24px">\u0627\u0641\u062a\u062d</button></div>' +
+           (DEMO_SRC ? '<div class="srow"><span class="k">\u0634\u0648\u0641 \u0627\u0644\u0645\u062b\u0627\u0644</span>' +
+            '<button class="ctl" id="btn-demo" style="min-width:84px;height:48px;padding:0 20px;border-radius:24px">\u0634\u063a\u0651\u0644</button></div>' : '') +"""
+if _R23_ROW_OLD in shell:
+    shell = shell.replace(_R23_ROW_OLD, _R23_ROW_NEW, 1); print('r23 settings demo row: ok')
+else:
+    print('r23 settings demo row: MISSING')
+
+_R23_WIRE_OLD = """  document.addEventListener('click', function (e) {"""
+_R23_WIRE_NEW = """  document.addEventListener('click', function (e) {
+    var dm = e.target.closest ? e.target.closest('#btn-demo') : null;
+    if (dm) { try { show('memo'); } catch (x) {} startDemo(); return; }"""
+if _R23_WIRE_OLD in shell:
+    shell = shell.replace(_R23_WIRE_OLD, _R23_WIRE_NEW, 1); print('r23 demo row wiring: ok')
+else:
+    print('r23 demo row wiring: MISSING')
+
+
+# ================= ROUND TWENTY-THREE b =================
+# the opening runs on every launch, not only the first
+_R23B_BOOT_OLD = """      if (!OPEN.done && !D.getElementById('opener') && !onboarded()) runOpener();
+      else buildIntro();"""
+_R23B_BOOT_NEW = """      if (!OPEN.done && !D.getElementById('opener')) runOpener();
+      else buildIntro();   /* buildIntro shows itself only when the intro is still due */"""
+if _R23B_BOOT_OLD in shell:
+    shell = shell.replace(_R23B_BOOT_OLD, _R23B_BOOT_NEW, 1); print('r23b opener on every boot: ok')
+else:
+    print('r23b opener on every boot: MISSING')
+
+# a tap that starts the sound is not a tap that cuts: the clip gets to play
+_R23B_TAP_OLD = """    o.addEventListener('click', openerEnd);"""
+_R23B_TAP_NEW = """    o.addEventListener('click', function () {
+      /* the first tap starts the clip; it does not also cancel it. after that, a tap cuts. */
+      if (!OPEN.played && OPEN.audio) { return; }
+      openerEnd();
+    });"""
+if _R23B_TAP_OLD in shell:
+    shell = shell.replace(_R23B_TAP_NEW and _R23B_TAP_OLD, _R23B_TAP_NEW, 1); print('r23b tap starts sound: ok')
+else:
+    print('r23b tap starts sound: MISSING')
+
+
+# ================= ROUND TWENTY-FOUR: the download says what it is doing, the card loses its dead band, and التطبيق is masculine =================
+_R24_DL_OLD = """    cap('\u0628\u0646\u062c\u0647\u0651\u0632 \u0627\u0644\u0645\u062d\u0631\u0643\u2026');"""
+_R24_DL_NEW = """    cap('\u0628\u0646\u062c\u0647\u0651\u0632 \u0627\u0644\u0645\u062d\u0631\u0643\u2026');
+    /* the download is visible from the moment he presses, not only when a progress tick happens to land */
+    try {
+      if (!ENG.tilawa && !DL.failed) { dlShow(); if (DL.sub) DL.sub.textContent = '\u0628\u064a\u0628\u062f\u0623 \u0627\u0644\u062a\u0646\u0632\u064a\u0644\u2026'; if (DL.fill) DL.fill.style.width = '0%'; }
+    } catch (e) {}"""
+if _R24_DL_OLD in shell:
+    shell = shell.replace(_R24_DL_OLD, _R24_DL_NEW, 1); print('r24 download visible: ok')
+else:
+    print('r24 download visible: MISSING')
+
+_R24_READY_OLD = """      cap('\u0633\u0627\u0645\u0639\u0643\u060c \u0627\u0628\u062f\u0623');
+      D.title = 'engine-ready';"""
+_R24_READY_NEW = """      try { dlHide(); } catch (e) {}
+      cap('\u0633\u0627\u0645\u0639\u0643\u060c \u0627\u0628\u062f\u0623');
+      D.title = 'engine-ready';"""
+if _R24_READY_OLD in shell:
+    shell = shell.replace(_R24_READY_OLD, _R24_READY_NEW, 1); print('r24 download hides on ready: ok')
+else:
+    print('r24 download hides on ready: MISSING')
+
+# التطبيق is masculine
+_R24_PR1_OLD = r"\u062b\u0628\u0651\u062a\u0647\u0627 \u0639\u0644\u0649 \u0634\u0627\u0634\u062a\u0643"
+_R24_PR1_NEW = r"\u062b\u0628\u0651\u062a \u0627\u0644\u062a\u0637\u0628\u064a\u0642 \u0639\u0644\u0649 \u0634\u0627\u0634\u062a\u0643"
+if _R24_PR1_OLD in shell:
+    shell = shell.replace(_R24_PR1_OLD, _R24_PR1_NEW, 1); print('r24 install title: ok')
+else:
+    print('r24 install title: MISSING')
+_R24_PR2_OLD = r"\u062a\u0641\u062a\u062d\u0647\u0627 \u0645\u0646 \u0627\u0644\u0634\u0627\u0634\u0629"
+_R24_PR2_NEW = r"\u062a\u0641\u062a\u062d\u0647 \u0645\u0646 \u0627\u0644\u0634\u0627\u0634\u0629"
+if _R24_PR2_OLD in shell:
+    shell = shell.replace(_R24_PR2_OLD, _R24_PR2_NEW, 1); print('r24 install body: ok')
+else:
+    print('r24 install body: MISSING')
+# the button label: the only remaining ثبّتها that is a button
+_R24_PR3_OLD = r">\u062b\u0628\u0651\u062a\u0647\u0627</button>"
+_R24_PR3_NEW = r">\u062b\u0628\u0651\u062a\u0647</button>"
+if _R24_PR3_OLD in shell:
+    shell = shell.replace(_R24_PR3_OLD, _R24_PR3_NEW, 1); print('r24 install button: ok')
+else:
+    print('r24 install button: MISSING')
+
+_R24_CSS = """
+/* the top card is text and a button. the thumbnail was decoration that could not be read at that size. */
+#thumb{display:none!important;}
+#screen-home .cont{max-height:200px!important;padding:16px 16px!important;gap:10px!important;
+  justify-content:center!important;}
+"""
+if 'the top card is text and a button' not in FIX_CSS:
+    FIX_CSS = FIX_CSS.replace('</style>', _R24_CSS + '</style>', 1); print('r24 home card css: ok')
+
+
+# ================= ROUND TWENTY-FIVE =================
+_R25_ERR_OLD = """      cap('\u0627\u0644\u0645\u0627\u064a\u0643 \u0645\u0634 \u0634\u063a\u0627\u0644: ' + why + ' \u2014 \u0627\u0633\u062a\u062e\u062f\u0645 \u00ab\u0645\u0641\u064a\u0634 \u0645\u0627\u064a\u0643\u061f \u0627\u0631\u0641\u0639 \u062a\u0633\u062c\u064a\u0644\u00bb \u062a\u062d\u062a');"""
+_R25_ERR_NEW = """      /* the engine's raw message is english: never let it into the arabic caption */
+      if (/[A-Za-z]{3,}/.test(String(why))) why = '\u0645\u0634 \u0639\u0627\u0631\u0641 \u0623\u0641\u062a\u062d \u0627\u0644\u0645\u0627\u064a\u0643';
+      cap('\u0627\u0644\u0645\u0627\u064a\u0643 \u0645\u0634 \u0634\u063a\u0627\u0644: ' + why + ' \u2014 \u0627\u0633\u062a\u062e\u062f\u0645 \u00ab\u0645\u0641\u064a\u0634 \u0645\u0627\u064a\u0643\u061f \u0627\u0631\u0641\u0639 \u062a\u0633\u062c\u064a\u0644\u00bb \u062a\u062d\u062a');"""
+if _R25_ERR_OLD in shell:
+    shell = shell.replace(_R25_ERR_OLD, _R25_ERR_NEW, 1); print('r25 no latin in caption: ok')
+else:
+    print('r25 no latin in caption: MISSING')
+
+_R25_COACH_OLD = """  function dlShow() { var b = dlPanel(); if (b) b.classList.add('on'); }"""
+_R25_COACH_NEW = """  function dlShow() {
+    var b = dlPanel(); if (b) b.classList.add('on');
+    var c = document.getElementById('coach'); if (c) c.classList.remove('on');
+  }"""
+if _R25_COACH_OLD in shell:
+    shell = shell.replace(_R25_COACH_OLD, _R25_COACH_NEW, 1); print('r25 coach off the panel: ok')
+else:
+    print('r25 coach off the panel: MISSING')
+
+_R25_SHOWCOACH_OLD = """    var c = $('#coach'); var mic = $('#btn-mic');
+    if (!c || !mic || mem.coached) return;"""
+_R25_SHOWCOACH_NEW = """    var c = $('#coach'); var mic = $('#btn-mic');
+    if (!c || !mic || mem.coached) return;
+    if (ENG.loading || (document.getElementById('dlbox') && document.getElementById('dlbox').classList.contains('on'))) return;"""
+if _R25_SHOWCOACH_OLD in shell:
+    shell = shell.replace(_R25_SHOWCOACH_OLD, _R25_SHOWCOACH_NEW, 1); print('r25 coach waits for the panel: ok')
+else:
+    print('r25 coach waits for the panel: MISSING')
+
+
+# ================= ROUND TWENTY-FIVE b: exact strings from the built shell =================
+_R25B_A_OLD = "function dlShow() { if (!DL.userWaiting) return; var b = dlPanel(); if (b) b.classList.add('on'); }"
+_R25B_A_NEW = ("function dlShow() { var b = dlPanel(); if (b) b.classList.add('on'); "
+               "var c = document.getElementById('coach'); if (c) c.classList.remove('on'); }")
+if _R25B_A_OLD in shell:
+    shell = shell.replace(_R25B_A_OLD, _R25B_A_NEW, 1); print('r25b coach off the panel: ok')
+else:
+    print('r25b coach off the panel: MISSING')
+
+import re as _re
+_m = _re.search(r"cap\('[^']*' \+ why \+ '[^']*'\);", shell)
+if _m:
+    shell = shell.replace(_m.group(0),
+      "if (/[A-Za-z]{3,}/.test(String(why))) why = '\u0645\u0634 \u0639\u0627\u0631\u0641 \u0623\u0641\u062a\u062d \u0627\u0644\u0645\u0627\u064a\u0643';\n      " + _m.group(0), 1)
+    print('r25b no latin in caption: ok')
+else:
+    print('r25b no latin in caption: MISSING')
+
+
+# ================= ROUND TWENTY-FIVE c =================
+_A25 = "cap('\u0627\u0644\u0645\u0627\u064a\u0643 \u0645\u0634 \u0634\u063a\u0627\u0644: ' + why);"
+_B25 = ("if (/[A-Za-z]{3,}/.test(String(why))) why = '\u0645\u0634 \u0639\u0627\u0631\u0641 \u0623\u0641\u062a\u062d \u0627\u0644\u0645\u0627\u064a\u0643';\n      "
+        "cap('\u0627\u0644\u0645\u0627\u064a\u0643 \u0645\u0634 \u0634\u063a\u0627\u0644: ' + why + ' \u2014 \u0627\u0633\u062a\u062e\u062f\u0645 \u00ab\u0645\u0641\u064a\u0634 \u0645\u0627\u064a\u0643\u061f \u0627\u0631\u0641\u0639 \u062a\u0633\u062c\u064a\u0644\u00bb \u062a\u062d\u062a');")
+if _A25 in shell:
+    shell = shell.replace(_A25, _B25, 1); print('r25c no latin in caption: ok')
+else:
+    print('r25c no latin in caption: MISSING')
+
+
+# ================= ROUND TWENTY-SIX: the demo row in the real settings markup, and the coach stays off the panel =================
+_A26 = """           '<div class="srow"><span class="k">\u0648\u0636\u0639 \u0627\u0644\u0645\u0639\u0644\u0651\u0645"""
+_B26 = """           (DEMO_SRC ? '<div class="srow"><span class="k">\u0634\u0648\u0641 \u0627\u0644\u0645\u062b\u0627\u0644</span>' +
+             '<button class="ctl" id="btn-demo" style="min-width:84px;height:48px;padding:0 20px;border-radius:24px">\u0634\u063a\u0651\u0644</button></div>' : '') +
+           '<div class="srow"><span class="k">\u0648\u0636\u0639 \u0627\u0644\u0645\u0639\u0644\u0651\u0645"""
+if _A26 in shell:
+    shell = shell.replace(_A26, _B26, 1); print('r26 settings demo row (real markup): ok')
+else:
+    print('r26 settings demo row (real markup): MISSING')
+
+# dlShow: keep the userWaiting guard, and get the tooltip off the panel
+_A26B = "function dlShow() { var b = dlPanel(); if (b) b.classList.add('on'); var c = document.getElementById('coach'); if (c) c.classList.remove('on'); }"
+_B26B = ("function dlShow() { if (!DL.userWaiting) return; var b = dlPanel(); if (b) b.classList.add('on'); "
+         "var c = document.getElementById('coach'); if (c) c.classList.remove('on'); }")
+if _A26B in shell:
+    shell = shell.replace(_A26B, _B26B, 1); print('r26 dlShow guard + coach: ok')
+else:
+    print('r26 dlShow guard + coach: MISSING')
+
+
+# ================= ROUND TWENTY-SEVEN =================
+_A27 = "           (DEMO_SRC ? '<div class=\"srow\">"
+_B27 = "           (true ? '<div class=\"srow\">"
+if _A27 in shell:
+    shell = shell.replace(_A27, _B27, 1); print('r27 demo row unconditional: ok')
+else:
+    print('r27 demo row unconditional: MISSING')
+
+_A27B = """  function dlFail() {
+    dlShow();"""
+_B27B = """  function dlFail() {
+    var _co = document.getElementById('coach'); if (_co) _co.classList.remove('on');
+    dlShow();"""
+if _A27B in shell:
+    shell = shell.replace(_A27B, _B27B, 1); print('r27 coach off on failure: ok')
+else:
+    print('r27 coach off on failure: MISSING')
+
+_A27C = """  function dlAsk() {
+    DL.userWaiting = true;"""
+_B27C = """  function dlAsk() {
+    DL.userWaiting = true;
+    var _co2 = document.getElementById('coach'); if (_co2) _co2.classList.remove('on');"""
+if _A27C in shell:
+    shell = shell.replace(_A27C, _B27C, 1); print('r27 coach off on ask: ok')
+else:
+    print('r27 coach off on ask: MISSING')
+
 out = (proto[:i]
        + '<script>/* Tilawa engine bundle, esbuild IIFE, global TilawaWeb */\n' + bundle + '\n</script>\n'
        + FIX_CSS + shell + proto[j:])
