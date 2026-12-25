@@ -57,6 +57,7 @@ ENGINE = r'''
     if (!ENG.tilawaPending) {
       ENG.tilawaPending = TilawaWeb.createTilawa({
         telemetry: false, tier: 'auto', wordVerifier: false,
+        threads: (self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1),
         onProgress: function (p) { cap('بنزّل المحرك ' + Math.round((p.fraction || 0) * 100) + '٪'); }
       }).then(function (t) { ENG.tilawa = t; ENG.tilawaPending = null; return t; },
               function (e) { ENG.tilawaPending = null; throw e; });
@@ -4905,9 +4906,147 @@ if _A27C in shell:
 else:
     print('r27 coach off on ask: MISSING')
 
+
+# ================= ROUND TWENTY-EIGHT: the coach returns once the panel is gone =================
+_A28 = "function dlHide() { if (DL.box) DL.box.classList.remove('on'); }"
+_B28 = ("function dlHide() { if (DL.box) DL.box.classList.remove('on'); "
+        "try { if (typeof showCoach === 'function' && !mem.coached) setTimeout(showCoach, 400); } catch (e) {} }")
+if _A28 in shell:
+    shell = shell.replace(_A28, _B28, 1); print('r28 coach returns: ok')
+else:
+    print('r28 coach returns: MISSING')
+
+
+# ================= ROUND TWENTY-NINE: count every byte the engine actually pulls =================
+_R29_JS = """
+  /* the sdk reports progress per stage, so the bar hit 100% with ~37MB still coming down.
+     count every byte the engine pulls instead: model, reference and the ort runtime. */
+  var DLF = { bytes: 0, total: 61700000, seen: {} }; window.__DLF = DLF;   /* 61.7MB = model 24.87 + ref 8.52 + ort 28.31 + mjs */
+  (function () {
+    if (window.__dlfWrapped) return;
+    window.__dlfWrapped = 1;
+    var _f = window.fetch;
+    window.fetch = function (u, o) {
+      var url = (typeof u === 'string') ? u : ((u && u.url) || '');
+      var pr = _f.apply(this, arguments);
+      if (!/tilawa\.dev\/v3\//.test(url)) return pr;
+      return pr.then(function (res) {
+        try {
+          var cl = +(res.headers.get('content-length') || 0);
+          if (cl && !DLF.seen[url]) { DLF.seen[url] = 1; if (cl > 1000000) DLF.total = Math.max(DLF.total, DLF.bytes + cl); }
+          var r2 = res.clone();
+          if (r2.body && r2.body.getReader) {
+            var rd = r2.body.getReader();
+            (function pump() {
+              rd.read().then(function (x) {
+                if (x.done) return;
+                DLF.bytes += (x.value && x.value.length) || 0;
+                if (DLF.total < DLF.bytes) DLF.total = DLF.bytes;
+                try { dlLive(); } catch (e) {}
+                pump();
+              }, function () {});
+            })();
+          } else if (cl) { DLF.bytes += cl; }
+        } catch (e) {}
+        return res;
+      });
+    };
+  })();
+  function dlLive() {
+    if (!DL.box || !DL.box.classList.contains('on')) return;
+    var mb = function (n) { var v = (n / 1048576).toFixed(1).split('.'); return ar(v[0]) + '\\u066b' + ar(v[1]); };
+    var pct = DLF.total ? Math.round(Math.min(1, DLF.bytes / DLF.total) * 100) : 0;
+    if (DL.fill) DL.fill.style.width = pct + '%';
+    if (DL.sub) DL.sub.textContent = mb(DLF.bytes) + ' \\u0645\\u0646 ' + mb(DLF.total) + ' \\u0645\\u064a\\u062c\\u0627 \\u00b7 ' + ar(pct) + '\\u066a';
+  }
+"""
+_R29_ANCHOR = """  /* ---------------- wiring ---------------- */"""
+if _R29_ANCHOR in shell:
+    shell = shell.replace(_R29_ANCHOR, _R29_JS + "\n" + _R29_ANCHOR, 1); print('r29 byte counter: ok')
+else:
+    print('r29 byte counter: MISSING')
+
+# say the size before it starts
+_A29 = "if (DL.sub && !DL.total) DL.sub.textContent = '\u0628\u0646\u062c\u0647\u0651\u0632 \u0627\u0644\u0645\u062d\u0631\u0643\u2026';"
+_B29 = "if (DL.sub && !DL.total) DL.sub.textContent = '\u0627\u0644\u0645\u062d\u0631\u0643 \u0666\u0662 \u0645\u064a\u062c\u0627\u060c \u0628\u064a\u0646\u0632\u0644 \u0645\u0631\u0629 \u0648\u0627\u062d\u062f\u0629 \u0628\u0633 \u0648\u064a\u0641\u0636\u0644 \u0645\u062d\u0641\u0648\u0638';"
+if _A29 in shell:
+    shell = shell.replace(_A29, _B29, 1); print('r29 size up front: ok')
+else:
+    print('r29 size up front: MISSING')
+
+
+# ================= ROUND THIRTY: the size before it starts, and a caption that fits the hosted case =================
+_A30 = r"      cap('\u0627\u0644\u0645\u0627\u064a\u0643 \u0645\u062d\u062a\u0627\u062c \u0627\u0644\u0635\u0641\u062d\u0629 \u062a\u062a\u0641\u062a\u062d \u0645\u0646 \u0645\u0644\u0641 \u0627\u0644\u062a\u0634\u063a\u064a\u0644 \u0627\u0644\u0644\u064a \u062c\u0646\u0628 \u0627\u0644\u0628\u0631\u0646\u0627\u0645\u062c\u060c \u0645\u0634 \u0628\u0627\u0644\u062f\u0628\u0644 \u0643\u0644\u064a\u0643 \u0639\u0644\u0649 \u0627\u0644\u0635\u0641\u062d\u0629');"
+_B30 = ("      cap(location.protocol === 'file:'\n"
+        "        ? '\u0627\u0644\u0645\u0627\u064a\u0643 \u0645\u062d\u062a\u0627\u062c \u0627\u0644\u0635\u0641\u062d\u0629 \u062a\u062a\u0641\u062a\u062d \u0645\u0646 \u0645\u0644\u0641 \u0627\u0644\u062a\u0634\u063a\u064a\u0644 \u0627\u0644\u0644\u064a \u062c\u0646\u0628 \u0627\u0644\u0628\u0631\u0646\u0627\u0645\u062c\u060c \u0645\u0634 \u0628\u0627\u0644\u062f\u0628\u0644 \u0643\u0644\u064a\u0643 \u0639\u0644\u0649 \u0627\u0644\u0635\u0641\u062d\u0629'\n"
+        "        : '\u0627\u0644\u0645\u0627\u064a\u0643 \u0645\u062d\u062a\u0627\u062c \u0644\u064a\u0646\u0643 \u0628\u064a\u0628\u062f\u0623 \u0628\u0640 https \u2014 \u0627\u0641\u062a\u062d \u0627\u0644\u0644\u064a\u0646\u0643 \u0627\u0644\u0644\u064a \u0627\u062a\u0646\u0634\u0631\u060c \u0645\u0634 \u0645\u0644\u0641 \u0639\u0644\u0649 \u0627\u0644\u062c\u0647\u0627\u0632');")
+if _A30 in shell:
+    shell = shell.replace(_A30, _B30, 1); print('r30 secure-context caption: ok')
+else:
+    print('r30 secure-context caption: MISSING')
+
+_A30B = r"""      else if (why === 'insecure-context') why = '\u0627\u0642\u0641\u0644 \u0627\u0644\u0635\u0641\u062d\u0629 \u0648\u0627\u0641\u062a\u062d\u0647\u0627 \u0645\u0646 \u0645\u0644\u0641 \u0627\u0644\u062a\u0634\u063a\u064a\u0644 \u0627\u0644\u0644\u064a \u062c\u0646\u0628\u0647\u0627 (start-mac \u0623\u0648 start-windows)';"""
+_B30B = ("      else if (why === 'insecure-context') why = (location.protocol === 'file:'\n"
+         "        ? '\u0627\u0642\u0641\u0644 \u0627\u0644\u0635\u0641\u062d\u0629 \u0648\u0627\u0641\u062a\u062d\u0647\u0627 \u0645\u0646 \u0645\u0644\u0641 \u0627\u0644\u062a\u0634\u063a\u064a\u0644 \u0627\u0644\u0644\u064a \u062c\u0646\u0628\u0647\u0627'\n"
+         "        : '\u0627\u0641\u062a\u062d \u0627\u0644\u0644\u064a\u0646\u0643 \u0627\u0644\u0644\u064a \u0628\u064a\u0628\u062f\u0623 \u0628\u0640 https');")
+if _A30B in shell:
+    shell = shell.replace(_A30B, _B30B, 1); print('r30 insecure-context reason: ok')
+else:
+    print('r30 insecure-context reason: MISSING')
+
+# the press-time line carries the size, not a bare "starting"
+_A30C = r"if (DL.sub && !DL.total) DL.sub.textContent = '\u0628\u064a\u0628\u062f\u0623 \u0627\u0644\u062a\u0646\u0632\u064a\u0644\u2026';"
+_B30C = r"if (DL.sub && !DL.total) DL.sub.textContent = '\u0627\u0644\u0645\u062d\u0631\u0643 \u0666\u0662 \u0645\u064a\u062c\u0627\u060c \u0628\u064a\u0646\u0632\u0644 \u0645\u0631\u0629 \u0648\u0627\u062d\u062f\u0629 \u0628\u0633 \u0648\u064a\u0641\u0636\u0644 \u0645\u062d\u0641\u0648\u0638';"
+if _A30C in shell:
+    shell = shell.replace(_A30C, _B30C, 1); print('r30 size line at press: ok')
+else:
+    print('r30 size line at press: MISSING')
+
+
+# ================= ROUND THIRTY b: ascii-anchored, arabic written plainly =================
+import re as _re30
+_pat = r"if \(!window\.isSecureContext\) \{\n      cap\('[^']*'\);"
+_rep = ("if (!window.isSecureContext) {\n      cap(location.protocol === 'file:'\n"
+        "        ? 'المايك محتاج الصفحة تتفتح من ملف التشغيل اللي جنب البرنامج، مش بالدبل كليك على الصفحة'\n"
+        "        : 'المايك محتاج لينك بيبدأ بـ https — افتح اللينك اللي اتنشر، مش ملف على الجهاز');")
+shell, _n1 = _re30.subn(_pat, _rep, shell, count=1)
+print('r30b secure caption:', 'ok' if _n1 else 'MISSING')
+
+_pat2 = r"else if \(why === 'insecure-context'\) why = '[^']*';"
+_rep2 = ("else if (why === 'insecure-context') why = (location.protocol === 'file:'\n"
+         "        ? 'اقفل الصفحة وافتحها من ملف التشغيل اللي جنبها'\n"
+         "        : 'افتح اللينك اللي بيبدأ بـ https');")
+shell, _n2 = _re30.subn(_pat2, _rep2, shell, count=1)
+print('r30b insecure reason:', 'ok' if _n2 else 'MISSING')
+
+_pat3 = r"if \(DL\.sub && !DL\.total\) DL\.sub\.textContent = '[^']*';"
+_rep3 = "if (DL.sub && !DL.total) DL.sub.textContent = 'المحرك ٦٢ ميجا، بينزل مرة واحدة بس ويفضل محفوظ';"
+shell, _n3 = _re30.subn(_pat3, _rep3, shell, count=1)
+print('r30b size line:', 'ok' if _n3 else 'MISSING')
+
+
+# ================= ROUND THIRTY c: the press line carries the size =================
+import re as _re31
+_pat = r"if \(DL\.sub\) DL\.sub\.textContent = '[^']*';"
+_rep = "if (DL.sub) DL.sub.textContent = 'المحرك ٦٢ ميجا، بينزل مرة واحدة بس ويفضل محفوظ';"
+shell, _n = _re31.subn(_pat, _rep, shell, count=1)
+print('r30c size at press:', 'ok' if _n else 'MISSING')
+
+# ================= ROUND THIRTY-ONE: the download panel cannot be dropped again =================
+# The panel used to arrive through one exact-string patch (_DL_OLD -> _DL_NEW). A later round
+# added a `threads:` line inside getTilawa(), that patch stopped matching, it printed
+# "dl panel: MISSING" and the build carried on with the whole block gone — dlAsk() called,
+# nothing defined, mic dead. restore() places the block from a stable anchor; verify() refuses
+# to write a shell that is missing any of it.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import dl_restore
+shell, _dl_note = dl_restore.restore(shell)
+print('dl panel (round 31):', _dl_note)
+
 out = (proto[:i]
        + '<script>/* Tilawa engine bundle, esbuild IIFE, global TilawaWeb */\n' + bundle + '\n</script>\n'
        + FIX_CSS + shell + proto[j:])
 
+dl_restore.verify(out, 'final html')
 open(OUT, 'w', encoding='utf-8').write(out)
 print('wrote', OUT, round(os.path.getsize(OUT) / 1048576, 2), 'MB')

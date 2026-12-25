@@ -6065,7 +6065,11 @@ onnxruntime-web/dist/ort.all.bundle.min.mjs:
   }
 
 
-  var DL = { box: null, fill: null, sub: null, btn: null };
+  /* ---------------- the download panel ----------------
+     one place that says the engine is coming down, how much is left, and what it is.
+     (round 31: restored from a stable anchor; see dl_restore.py) */
+  var DL = { box: null, fill: null, sub: null, btn: null, failed: false,
+             userWaiting: false, total: 0, loaded: 0 };
   function dlPanel() {
     if (DL.box) return DL.box;
     var scr = document.getElementById('screen-memo'); if (!scr) return null;
@@ -6082,13 +6086,20 @@ onnxruntime-web/dist/ort.all.bundle.min.mjs:
     DL.btn.addEventListener('click', function () {
       DL.btn.style.display = 'none';
       if (DL.sub) DL.sub.textContent = 'بنحاول تاني…';
-      ENG.tilawa = null; ENG.tilawaPending = null;
+      ENG.tilawa = null; ENG.tilawaPending = null; DL.failed = false;
       getTilawa().then(function () { dlHide(); }, function () { dlFail(); });
     });
     return b;
   }
-  function dlShow() { if (!DL.userWaiting) return; var b = dlPanel(); if (b) b.classList.add('on'); var c = document.getElementById('coach'); if (c) c.classList.remove('on'); }
-  function dlHide() { if (DL.box) DL.box.classList.remove('on'); }
+  function dlShow() {
+    if (!DL.userWaiting) return;
+    var b = dlPanel(); if (b) b.classList.add('on');
+    var c = document.getElementById('coach'); if (c) c.classList.remove('on');
+  }
+  function dlHide() {
+    if (DL.box) DL.box.classList.remove('on');
+    try { if (typeof showCoach === 'function' && !mem.coached) setTimeout(showCoach, 400); } catch (e) {}
+  }
   function dlFail() {
     DL.failed = true;
     if (!DL.userWaiting) return;
@@ -6097,35 +6108,12 @@ onnxruntime-web/dist/ort.all.bundle.min.mjs:
     if (DL.sub) DL.sub.textContent = 'المحرك مش نزل. اتأكد من النت وجرّب تاني.';
     if (DL.btn) DL.btn.style.display = '';
   }
-  function dlAsk() {
-    DL.userWaiting = true;
-    var _co2 = document.getElementById('coach'); if (_co2) _co2.classList.remove('on');
-    if (DL.failed) { dlFail(); return; }
-    if (ENG.tilawa) return;
-    var b = dlPanel(); if (b) b.classList.add('on');
-    if (DL.sub && !DL.total) DL.sub.textContent = 'بنجهّز المحرك…';
-    if (DL.btn) DL.btn.style.display = 'none';
-  }
-  function maybePrefetch() {
-    try {
-      var c = (navigator.connection || navigator.mozConnection || {});
-      if (c.saveData) return;
-      var et = c.effectiveType || '';
-      if (et === 'slow-2g' || et === '2g') return;
-    } catch (e) {}
-    if (!window.TilawaWeb || ENG.tilawa || ENG.tilawaPending) return;
-    var go = function () { try { getTilawa().then(function () {}, function () {}); } catch (e) {} };
-    if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 4000 });
-    else setTimeout(go, 1500);
-  }
-  (function () {
-    var start = function () { setTimeout(maybePrefetch, 1500); };
-    if (document.readyState === 'complete') start();
-    else window.addEventListener('load', start);
-  })();
   function dlTick(p) {
     dlShow();
-    var mb = function (n) { return ar(Math.round((n || 0) / 1048576)); };
+    /* the sdk reports progress per stage, so its own numbers hit 100% with a third of the
+       engine still coming down. when the byte counter from round 29 is loaded, it owns the bar. */
+    if (window.__DLF) { try { dlLive(); } catch (e) {} return; }
+    var mb = function (n) { var v = (n / 1048576).toFixed(1).split('.'); return ar(v[0]) + '٫' + ar(v[1]); };
     DL.loaded = Math.max(DL.loaded || 0, p.loaded || 0);
     DL.total = Math.max(DL.total || 0, p.total || 0);
     var pct = DL.total ? Math.round(Math.min(1, DL.loaded / DL.total) * 100) : 0;
@@ -6135,13 +6123,24 @@ onnxruntime-web/dist/ort.all.bundle.min.mjs:
         ar(pct) + '٪ · مرة واحدة بس، وبيفضل محفوظ على جهازك';
     }
   }
+  function dlAsk() {
+    DL.userWaiting = true;
+    var _co2 = document.getElementById('coach'); if (_co2) _co2.classList.remove('on');
+    if (DL.failed) { dlFail(); return; }
+    if (ENG.tilawa) return;
+    var b = dlPanel(); if (b) b.classList.add('on');
+    if (DL.sub && !DL.total) DL.sub.textContent = 'المحرك ٦٢ ميجا، بينزل مرة واحدة بس ويفضل محفوظ';
+    if (DL.btn) DL.btn.style.display = 'none';
+  }
+
   function getTilawa() {
     if (ENG.tilawa) return Promise.resolve(ENG.tilawa);
     if (!ENG.tilawaPending) {
       ENG.tilawaPending = TilawaWeb.createTilawa({
         telemetry: false, tier: 'auto', wordVerifier: false,
+        threads: (self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1),
         onProgress: function (p) { dlTick(p); }
-      }).then(function (t) { ENG.tilawa = t; ENG.tilawaPending = null; DL.failed = false; dlHide(); return t; },
+      }).then(function (t) { ENG.tilawa = t; ENG.tilawaPending = null; dlHide(); return t; },
               function (e) { ENG.tilawaPending = null; dlFail(); throw e; });
     }
     return ENG.tilawaPending;
@@ -6177,7 +6176,9 @@ onnxruntime-web/dist/ort.all.bundle.min.mjs:
     if (current !== 'memo' || !M.queue.length) return;
     if (!window.TilawaWeb) { cap('المحرك مش محمّل'); D.title = 'engine-missing'; return; }
     if (!window.isSecureContext) {
-      cap('المايك محتاج الصفحة تتفتح من ملف التشغيل اللي جنب البرنامج، مش بالدبل كليك على الصفحة');
+      cap(location.protocol === 'file:'
+        ? 'المايك محتاج الصفحة تتفتح من ملف التشغيل اللي جنب البرنامج، مش بالدبل كليك على الصفحة'
+        : 'المايك محتاج لينك بيبدأ بـ https — افتح اللينك اللي اتنشر، مش ملف على الجهاز');
       D.title = 'engine-error insecure-context';
       return;
     }
@@ -6189,7 +6190,7 @@ onnxruntime-web/dist/ort.all.bundle.min.mjs:
     cap('بنجهّز المحرك…');
     /* the download is visible from the moment he presses, not only when a progress tick happens to land */
     try {
-      if (!ENG.tilawa && !DL.failed) { dlShow(); if (DL.sub) DL.sub.textContent = 'بيبدأ التنزيل…'; if (DL.fill) DL.fill.style.width = '0%'; }
+      if (!ENG.tilawa && !DL.failed) { dlShow(); if (DL.sub) DL.sub.textContent = 'المحرك ٦٢ ميجا، بينزل مرة واحدة بس ويفضل محفوظ'; if (DL.fill) DL.fill.style.width = '0%'; }
     } catch (e) {}
     var chain = getTilawa();
     chain.then(function (t) {
@@ -7688,6 +7689,48 @@ onnxruntime-web/dist/ort.all.bundle.min.mjs:
       setTimeout(function () { el.classList.remove('in'); }, 400);
       setTimeout(function () { el.classList.remove('on'); demoHalf('b'); }, 1000);
     }, 2600);
+  }
+
+
+  /* the sdk reports progress per stage, so the bar hit 100% with ~37MB still coming down.
+     count every byte the engine pulls instead: model, reference and the ort runtime. */
+  var DLF = { bytes: 0, total: 61700000, seen: {} }; window.__DLF = DLF;   /* 61.7MB = model 24.87 + ref 8.52 + ort 28.31 + mjs */
+  (function () {
+    if (window.__dlfWrapped) return;
+    window.__dlfWrapped = 1;
+    var _f = window.fetch;
+    window.fetch = function (u, o) {
+      var url = (typeof u === 'string') ? u : ((u && u.url) || '');
+      var pr = _f.apply(this, arguments);
+      if (!/tilawa\.dev\/v3\//.test(url)) return pr;
+      return pr.then(function (res) {
+        try {
+          var cl = +(res.headers.get('content-length') || 0);
+          if (cl && !DLF.seen[url]) { DLF.seen[url] = 1; if (cl > 1000000) DLF.total = Math.max(DLF.total, DLF.bytes + cl); }
+          var r2 = res.clone();
+          if (r2.body && r2.body.getReader) {
+            var rd = r2.body.getReader();
+            (function pump() {
+              rd.read().then(function (x) {
+                if (x.done) return;
+                DLF.bytes += (x.value && x.value.length) || 0;
+                if (DLF.total < DLF.bytes) DLF.total = DLF.bytes;
+                try { dlLive(); } catch (e) {}
+                pump();
+              }, function () {});
+            })();
+          } else if (cl) { DLF.bytes += cl; }
+        } catch (e) {}
+        return res;
+      });
+    };
+  })();
+  function dlLive() {
+    if (!DL.box || !DL.box.classList.contains('on')) return;
+    var mb = function (n) { var v = (n / 1048576).toFixed(1).split('.'); return ar(v[0]) + '\u066b' + ar(v[1]); };
+    var pct = DLF.total ? Math.round(Math.min(1, DLF.bytes / DLF.total) * 100) : 0;
+    if (DL.fill) DL.fill.style.width = pct + '%';
+    if (DL.sub) DL.sub.textContent = mb(DLF.bytes) + ' \u0645\u0646 ' + mb(DLF.total) + ' \u0645\u064a\u062c\u0627 \u00b7 ' + ar(pct) + '\u066a';
   }
 
   /* ---------------- wiring ---------------- */
